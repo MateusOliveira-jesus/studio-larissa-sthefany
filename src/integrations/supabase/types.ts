@@ -138,6 +138,7 @@ export type Database = {
           duration_min: number
           id: string
           name: string
+          payment_link: string | null
           price: number | null
         }
         Insert: {
@@ -146,6 +147,7 @@ export type Database = {
           duration_min?: number
           id?: string
           name: string
+          payment_link?: string | null
           price?: number | null
         }
         Update: {
@@ -154,6 +156,7 @@ export type Database = {
           duration_min?: number
           id?: string
           name?: string
+          payment_link?: string | null
           price?: number | null
         }
         Relationships: []

@@ -6,7 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
-import { STATUS, appointmentMessage, endTime, fmtDateShort, friendlyError, hhmm, money, findConflict, useAppointments, useSettings, useRefresh, type Appointment, type Status } from "@/lib/studio";
+import { STATUS, appointmentMessage, endTime, fmtDateShort, friendlyError, hhmm, money, findConflict, useAppointments, useServices, useSettings, useRefresh, type Appointment, type Status } from "@/lib/studio";
 import { WhatsAppDialog } from "./WhatsAppDialog";
 
 export function StatusBadge({ status }: { status: string }) {
@@ -21,7 +21,11 @@ export function AppointmentCard({ a, onEdit, onDuplicate, showDate }: { a: Appoi
   const [cancel, setCancel] = useState(false);
   const [busy, setBusy] = useState(false);
   const { data: appts = [] } = useAppointments();
+  const { data: services = [] } = useServices();
   const { data: settings } = useSettings();
+  const service = services.find((item) => item.id === a.service_id) ?? services.find((item) => item.name === a.service_name);
+  const confirmationMessage = appointmentMessage(a, "confirmacao", service?.payment_link);
+  const reminderMessage = appointmentMessage(a, "lembrete", service?.payment_link);
   const overlap = a.status !== "cancelado" && findConflict(appts, a, settings?.buffer_min ?? 0);
   const setStatus = async (status: Status) => {
     if (busy) return;
@@ -75,8 +79,8 @@ export function AppointmentCard({ a, onEdit, onDuplicate, showDate }: { a: Appoi
         </div>
       </div>
       <WhatsAppDialog
-        open={wa} onOpenChange={setWa} phone={a.client_phone} message={appointmentMessage(a)}
-        templates={[{ label: "Confirmação", text: appointmentMessage(a) }, { label: "Lembrete", text: appointmentMessage(a, "lembrete") }]}
+        open={wa} onOpenChange={setWa} phone={a.client_phone} message={confirmationMessage}
+        templates={[{ label: "Confirmação", text: confirmationMessage }, { label: "Lembrete", text: reminderMessage }]}
       />
       <AlertDialog open={del} onOpenChange={setDel}>
         <AlertDialogContent>

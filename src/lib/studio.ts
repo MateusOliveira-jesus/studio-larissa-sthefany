@@ -55,14 +55,15 @@ export function maskPhone(v: string) {
   return `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}`;
 }
 
-export function appointmentMessage(a: Appointment, kind: "confirmacao" | "lembrete" = "confirmacao") {
+export function appointmentMessage(a: Appointment, kind: "confirmacao" | "lembrete" = "confirmacao", paymentLink?: string | null) {
   const first = a.client_name.split(" ")[0];
   const value = a.price != null ? `\n💰 Valor: ${money(a.price)}` : "";
   const head =
     kind === "lembrete"
       ? `Oi, ${first}! Passando para lembrar do seu horário no Studio Larissa Sthefany 💕`
       : `Oi, ${first}! Seu horário no Studio Larissa Sthefany está agendado 💕`;
-  return `${head}\n\n✨ Serviço: ${a.service_name}\n📅 Data: ${fmtDateShort(a.date)}\n⏰ Horário: ${hhmm(a.start_time)}${value}\n\nQualquer dúvida é só chamar!`;
+  const payment = paymentLink ? `\n💳 Link para pagamento: ${paymentLink}` : "";
+  return `${head}\n\n✨ Serviço: ${a.service_name}\n📅 Data: ${fmtDateShort(a.date)}\n⏰ Horário: ${hhmm(a.start_time)}${value}${payment}\n\nQualquer dúvida é só chamar!`;
 }
 export function daySummary(date: string, list: Appointment[]) {
   const items = list

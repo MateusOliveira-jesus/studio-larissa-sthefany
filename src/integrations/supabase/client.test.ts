@@ -42,7 +42,9 @@ describe("browser data storage", () => {
   });
 
   it("updates, upserts and deletes rows using the existing query API", async () => {
-    await supabase.from("services").insert({ id: "service-1", name: "Escova", price: 80 });
+    await supabase.from("services").insert({ id: "service-1", name: "Escova", price: 80, payment_link: "https://mpago.la/example" });
+    const savedService = await supabase.from("services").select("*").eq("id", "service-1").single();
+    expect(savedService.data.payment_link).toBe("https://mpago.la/example");
 
     const update = await supabase.from("services").update({ price: 95 }).eq("id", "service-1");
     expect(update.error).toBeNull();

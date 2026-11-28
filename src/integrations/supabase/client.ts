@@ -75,7 +75,9 @@ function readStore(): LocalStore {
   return {
     appointments: Array.isArray(saved.appointments) ? saved.appointments : [],
     clients: Array.isArray(saved.clients) ? saved.clients : [],
-    services: Array.isArray(saved.services) ? saved.services : [],
+    services: Array.isArray(saved.services)
+      ? saved.services.map((service) => ({ ...service, payment_link: service.payment_link ?? null }))
+      : [],
     blocks: Array.isArray(saved.blocks) ? saved.blocks : [],
     settings: settings.map((item) => ({
       ...defaults.settings[0],
@@ -252,7 +254,7 @@ class LocalQuery<T extends object> implements PromiseLike<QueryResult<T[]>> {
         service_id: null,
       },
       clients: { id: createId(), created_at: now, phone: "", email: null, notes: null },
-      services: { id: createId(), created_at: now, active: true, duration_min: 60, price: null },
+      services: { id: createId(), created_at: now, active: true, duration_min: 60, price: null, payment_link: null },
       blocks: { id: createId(), created_at: now, start_time: null, end_time: null, reason: null },
       settings: { id: 1, buffer_min: 0, hours: defaultHours, owner_whatsapp: "" },
     };

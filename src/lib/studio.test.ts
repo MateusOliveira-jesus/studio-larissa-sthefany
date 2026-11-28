@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cleanPhone, findConflict, bookingCheck, availableAppointmentSlots, parseAppointmentBackup, toICS, toCSV, fullBackup, sortAppointments, appointmentStats, monthlyStats, type Appointment, type Block } from "./studio";
+import { cleanPhone, findConflict, bookingCheck, availableAppointmentSlots, parseAppointmentBackup, toICS, toCSV, fullBackup, sortAppointments, appointmentStats, monthlyStats, appointmentMessage, type Appointment, type Block } from "./studio";
 
 const a = (p: Partial<Appointment>): Appointment =>
   ({ id: "x", date: "2026-11-24", start_time: "10:00:00", duration_min: 60, status: "confirmado", ...p }) as Appointment;
@@ -9,6 +9,15 @@ const block = (p: Partial<Block>): Block =>
 describe("cleanPhone", () => {
   it("removes mask and prefixes 55", () => expect(cleanPhone("(11) 98765-4321")).toBe("5511987654321"));
   it("keeps existing 55", () => expect(cleanPhone("+55 11 98765-4321")).toBe("5511987654321"));
+});
+describe("appointment messages", () => {
+  it("includes the selected service payment link when configured", () => {
+    const message = appointmentMessage(a({ client_name: "Ana", service_name: "Corte" }), "lembrete", "https://mpago.la/example");
+    expect(message).toContain("💳 Link para pagamento: https://mpago.la/example");
+  });
+  it("omits a payment link when the service has none", () => {
+    expect(appointmentMessage(a({ client_name: "Ana" }))).not.toContain("Link para pagamento");
+  });
 });
 describe("findConflict", () => {
   it("detects overlapping time", () =>
