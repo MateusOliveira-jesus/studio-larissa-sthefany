@@ -13,7 +13,6 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "@/components/studio/AppShell";
-import { RemoteStorageGate } from "@/components/studio/RemoteStorageGate";
 import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
@@ -128,11 +127,9 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <RemoteStorageGate>
-        <AppShell>
-          <Outlet />
-        </AppShell>
-      </RemoteStorageGate>
+      <AppShell>
+        <Outlet />
+      </AppShell>
       <Toaster position="top-center" richColors />
     </QueryClientProvider>
   );

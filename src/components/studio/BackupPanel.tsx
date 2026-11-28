@@ -12,11 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  isRemoteBackupConfigured,
-  signOutFromBackup,
-  supabase,
-} from "@/integrations/supabase/client";
+import { supabase } from "@/integrations/supabase/client";
 import {
   download,
   fullBackup,
@@ -114,17 +110,6 @@ export function BackupPanel() {
       <h2 className="flex items-center gap-2 text-lg font-semibold">
         <ShieldCheck className="h-5 w-5 text-primary" /> Exportação e backup
       </h2>
-      {isRemoteBackupConfigured && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/20 bg-primary/5 p-3 text-sm">
-          <span>
-            Sincronização automática ativa: cada alteração é salva no arquivo privado{" "}
-            <strong>base-dados.json</strong>.
-          </span>
-          <Button variant="outline" size="sm" onClick={signOutFromBackup}>
-            Sair do backup
-          </Button>
-        </div>
-      )}
       <p className="text-sm text-muted-foreground">
         Backup completo: agendamentos, clientes, serviços, bloqueios e configurações.
       </p>
