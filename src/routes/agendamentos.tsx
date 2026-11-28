@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, SlidersHorizontal } from "lucide-react";
 import { startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,8 +37,16 @@ function ManagePage() {
   const [period, setPeriod] = useState("todos");
   const [status, setStatus] = useState("todos");
   const [service, setService] = useState("todos");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [editing, setEditing] = useState<Appointment | null>(null);
   const [open, setOpen] = useState(false);
+  const activeFilterCount = [
+    Boolean(q.trim()),
+    Boolean(date),
+    Boolean(until),
+    status !== "todos",
+    service !== "todos",
+  ].filter(Boolean).length;
 
   const list = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -65,9 +73,26 @@ function ManagePage() {
     <div>
       <PageTitle title="Gerenciar">
         <ExportMenu list={list} phone={settings?.owner_whatsapp ?? ""} disabled={isLoading || isError} />
+        <Button
+          variant={activeFilterCount > 0 ? "soft" : "outline"}
+          aria-label={activeFilterCount > 0 ? `Filtros, ${activeFilterCount} ativos` : "Filtros"}
+          aria-expanded={filtersOpen}
+          aria-controls="appointment-filters"
+          onClick={() => setFiltersOpen((open) => !open)}
+        >
+          <SlidersHorizontal /> Filtros
+          {activeFilterCount > 0 && (
+            <span className="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
+              {activeFilterCount}
+            </span>
+          )}
+        </Button>
         <Button variant="hero" onClick={() => { setDuplicate(false); setEditing(null); setOpen(true); }}><Plus /> Novo</Button>
       </PageTitle>
-      <div className="mb-4 space-y-2 border-y border-border py-3">
+      <div
+        id="appointment-filters"
+        className={filtersOpen ? "mb-4 space-y-2 border-y border-border py-3" : "hidden"}
+      >
         <div className="relative">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input className="pl-9" placeholder="Buscar por nome ou telefone" aria-label="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />
