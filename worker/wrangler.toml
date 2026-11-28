@@ -1,0 +1,10 @@
+name = "studio-larissa-sthefany-backup"
+main = "src/index.js"
+compatibility_date = "2026-11-28"
+
+[vars]
+GITHUB_OWNER = "MateusOliveira-jesus"
+GITHUB_REPOSITORY = "studio-larissa-sthefany-dados"
+GITHUB_BRANCH = "main"
+GITHUB_FILE_PATH = "base-dados.json"
+SITE_ORIGIN = "https://mateusoliveira-jesus.github.io"

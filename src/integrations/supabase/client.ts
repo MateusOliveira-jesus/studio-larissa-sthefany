@@ -16,12 +16,176 @@ type QueryResult<T> = {
 type LocalStore = LocalTables;
 
 const STORAGE_KEY = "studio-larissa-sthefany-data-v1";
+const SESSION_KEY = "studio-larissa-sthefany-backup-session";
+const SYNCED_SHA_KEY = "studio-larissa-sthefany-backup-sha";
+const BACKUP_API_URL = import.meta.env["VITE_BACKUP_API_URL"]?.replace(/\/+$/, "") ?? "";
 const defaultHours = Object.fromEntries(
   Array.from({ length: 7 }, (_, day) => [
     String(day),
     { open: day !== 0, start: "09:00", end: "18:00" },
   ]),
 );
+let remoteFileSha: string | null = null;
+let initialization: Promise<void> | null = null;
+let writeQueue: Promise<void> = Promise.resolve();
+
+export const isRemoteBackupConfigured = Boolean(BACKUP_API_URL);
+
+function accessToken(): string | null {
+  return typeof window === "undefined" ? null : window.sessionStorage.getItem(SESSION_KEY);
+}
+
+async function backupRequest(path: string, init: RequestInit = {}, token = accessToken()) {
+  const headers = new Headers(init.headers);
+  headers.set("Content-Type", "application/json");
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  const response = await fetch(`${BACKUP_API_URL}${path}`, { ...init, headers });
+  if (response.status === 401 && typeof window !== "undefined") {
+    window.sessionStorage.removeItem(SESSION_KEY);
+    initialization = null;
+    window.dispatchEvent(new Event("backup-session-expired"));
+  }
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(body?.error || `Falha na sincronização do backup (${response.status}).`);
+  }
+  return response.json() as Promise<Record<string, unknown>>;
+}
+
+function isLocalStore(value: unknown): value is LocalStore {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Partial<LocalStore>;
+  return ["appointments", "clients", "services", "blocks", "settings"].every((key) =>
+    Array.isArray(candidate[key as keyof LocalStore]),
+  );
+}
+
+export async function signInToBackup(password: string): Promise<void> {
+  if (!BACKUP_API_URL || typeof window === "undefined") {
+    throw new Error("O backup automático ainda não está configurado.");
+  }
+  const result = await backupRequest(
+    "/auth/login",
+    {
+      method: "POST",
+      body: JSON.stringify({ password }),
+    },
+    null,
+  );
+  const token = result["token"];
+  if (typeof token !== "string" || !token) {
+    throw new Error("O serviço de backup retornou uma sessão inválida.");
+  }
+  window.sessionStorage.setItem(SESSION_KEY, token);
+  remoteFileSha = null;
+  initialization = null;
+  await initializeRemoteBackup();
+}
+
+export function signOutFromBackup() {
+  if (typeof window !== "undefined") window.sessionStorage.removeItem(SESSION_KEY);
+  initialization = null;
+  remoteFileSha = null;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("backup-session-expired"));
+}
+
+export function initializeRemoteBackup(): Promise<void> {
+  if (!BACKUP_API_URL || typeof window === "undefined") return Promise.resolve();
+  if (initialization) return initialization;
+
+  initialization = (async () => {
+    const token = accessToken();
+    if (!token) throw new Error("Entre com a senha para acessar o backup.");
+    const result = await backupRequest("/api/data", { method: "GET" }, token);
+    const remoteData: unknown = result["data"];
+    remoteFileSha = typeof result["sha"] === "string" ? result["sha"] : null;
+
+    const localStore = readStore();
+    const localHasData =
+      localStore.appointments.length > 0 ||
+      localStore.clients.length > 0 ||
+      localStore.services.length > 0 ||
+      localStore.blocks.length > 0 ||
+      JSON.stringify(localStore.settings) !== JSON.stringify(emptyStore().settings);
+    const remoteIsEmpty =
+      remoteData == null ||
+      (isLocalStore(remoteData) &&
+        remoteData.appointments.length === 0 &&
+        remoteData.clients.length === 0 &&
+        remoteData.services.length === 0 &&
+        remoteData.blocks.length === 0);
+
+    if (remoteIsEmpty && localHasData && !window.localStorage.getItem(SYNCED_SHA_KEY)) {
+      await persistStore(localStore, token);
+      return;
+    }
+    if (remoteData == null) {
+      await persistStore(localStore, token);
+      return;
+    }
+    if (!isLocalStore(remoteData)) {
+      throw new Error("O arquivo base-dados.json contém dados inválidos.");
+    }
+    const defaults = emptyStore();
+    const normalized: LocalStore = {
+      appointments: remoteData.appointments,
+      clients: remoteData.clients,
+      services: remoteData.services,
+      blocks: remoteData.blocks,
+      settings: remoteData.settings.length
+        ? remoteData.settings.map((item) => ({
+            ...defaults.settings[0],
+            ...item,
+            hours: {
+              ...defaultHours,
+              ...(typeof item.hours === "object" && item.hours !== null ? item.hours : {}),
+            },
+          }))
+        : defaults.settings,
+    };
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+    if (remoteFileSha) window.localStorage.setItem(SYNCED_SHA_KEY, remoteFileSha);
+  })().catch((error: unknown) => {
+    initialization = null;
+    throw error;
+  });
+  return initialization;
+}
+
+async function persistStore(store: LocalStore, token = accessToken()) {
+  if (typeof window === "undefined") {
+    throw new Error("Os dados só podem ser alterados no navegador.");
+  }
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Não foi possível salvar neste navegador: ${message}`);
+  }
+
+  if (BACKUP_API_URL) {
+    if (!token) throw new Error("Entre novamente para salvar o backup.");
+    const write = writeQueue.then(async () => {
+      const result = await backupRequest(
+        "/api/data",
+        {
+          method: "PUT",
+          body: JSON.stringify({ data: store, sha: remoteFileSha }),
+        },
+        token,
+      );
+      remoteFileSha = typeof result["sha"] === "string" ? result["sha"] : null;
+      if (remoteFileSha) window.localStorage.setItem(SYNCED_SHA_KEY, remoteFileSha);
+    });
+    writeQueue = write.then(
+      () => undefined,
+      () => undefined,
+    );
+    await write;
+  }
+  window.dispatchEvent(new Event("studio-data-updated"));
+}
 
 function emptyStore(): LocalStore {
   return {
@@ -72,19 +236,6 @@ function readStore(): LocalStore {
       },
     })),
   };
-}
-
-function writeStore(store: LocalStore) {
-  if (typeof window === "undefined") {
-    throw new Error("Os dados só podem ser alterados no navegador.");
-  }
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-    window.dispatchEvent(new Event("studio-data-updated"));
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`Não foi possível salvar neste navegador: ${message}`);
-  }
 }
 
 function createId() {
@@ -175,6 +326,7 @@ class LocalQuery<T extends object> implements PromiseLike<QueryResult<T[]>> {
 
   private async execute(): Promise<QueryResult<T[]>> {
     try {
+      await initializeRemoteBackup();
       const store = readStore();
       const rows = store[this.table] as T[];
       let result: T[];
@@ -186,11 +338,11 @@ class LocalQuery<T extends object> implements PromiseLike<QueryResult<T[]>> {
         const inserted = values.map((value) => this.withDefaults(value));
         rows.push(...inserted);
         result = inserted;
-        writeStore(store);
+        await persistStore(store);
       } else if (this.operation === "update") {
         result = rows.filter((row) => matches(row, this.filters));
         for (const row of result) Object.assign(row, this.payload);
-        writeStore(store);
+        await persistStore(store);
       } else if (this.operation === "delete") {
         result = rows.filter((row) => matches(row, this.filters));
         const remaining = rows.filter((row) => !matches(row, this.filters));
@@ -200,7 +352,7 @@ class LocalQuery<T extends object> implements PromiseLike<QueryResult<T[]>> {
         else if (this.table === "services") store.services = remaining as LocalTables["services"];
         else if (this.table === "blocks") store.blocks = remaining as LocalTables["blocks"];
         else store.settings = remaining as LocalTables["settings"];
-        writeStore(store);
+        await persistStore(store);
       } else {
         const values = Array.isArray(this.payload) ? this.payload : [this.payload];
         result = values.map((value) => {
@@ -216,7 +368,7 @@ class LocalQuery<T extends object> implements PromiseLike<QueryResult<T[]>> {
           rows.push(record);
           return record;
         });
-        writeStore(store);
+        await persistStore(store);
       }
 
       for (const { column, ascending } of [...this.orders].reverse()) {

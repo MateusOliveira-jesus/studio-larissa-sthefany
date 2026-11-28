@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "@/components/studio/AppShell";
+import { RemoteStorageGate } from "@/components/studio/RemoteStorageGate";
 import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
@@ -21,9 +22,7 @@ function NotFoundComponent() {
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
         <h2 className="mt-4 text-xl font-semibold text-foreground">Página não encontrada</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Essa página não existe.
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">Essa página não existe.</p>
         <div className="mt-6">
           <Link
             to="/"
@@ -129,9 +128,11 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <AppShell>
-        <Outlet />
-      </AppShell>
+      <RemoteStorageGate>
+        <AppShell>
+          <Outlet />
+        </AppShell>
+      </RemoteStorageGate>
       <Toaster position="top-center" richColors />
     </QueryClientProvider>
   );

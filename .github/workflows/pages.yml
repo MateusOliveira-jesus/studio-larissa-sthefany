@@ -33,6 +33,7 @@ jobs:
         run: bun run build
         env:
           GITHUB_PAGES_BASE: /${{ github.event.repository.name }}/
+          VITE_BACKUP_API_URL: ${{ vars.BACKUP_API_URL }}
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
         with:

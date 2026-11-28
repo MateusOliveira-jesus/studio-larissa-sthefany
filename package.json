@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
+    "test:worker": "node --test worker/src/index.test.js",
     "test:watch": "vitest"
   },
   "overrides": {
