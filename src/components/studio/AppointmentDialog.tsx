@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Clock } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  STATUS, STATUS_LIST, bookingCheck, friendlyError, hhmm, maskPhone, toISODate, toMin,
+  STATUS, STATUS_LIST, availableAppointmentSlots, bookingCheck, friendlyError, hhmm, maskPhone, toISODate, toMin,
   useAppointments, useBlocks, useClients, useRefresh, useServices, useSettings,
   type Appointment, type DayHours, type Status,
 } from "@/lib/studio";
@@ -38,9 +38,11 @@ export function AppointmentDialog({
   const refresh = useRefresh();
   const [f, setF] = useState<Form>(empty(defaultDate ?? toISODate(new Date())));
   const [saving, setSaving] = useState(false);
+  const [showAvailableSlots, setShowAvailableSlots] = useState(false);
 
   useEffect(() => {
     if (!open) return;
+    setShowAvailableSlots(false);
     if (appointment) {
       setF({
         client_name: appointment.client_name, client_phone: appointment.client_phone,
@@ -68,6 +70,8 @@ export function AppointmentDialog({
   };
   const candidate = { id: duplicate ? undefined : appointment?.id, date: f.date, start_time: f.start_time, duration_min: Number(f.duration_min) };
   const warning = bookingCheck(appts, blocks, candidate, f.status, settings?.buffer_min ?? 0).warning;
+  const dayHours = (settings?.hours as Record<string, DayHours> | undefined)?.[String(new Date(f.date + "T12:00").getDay())];
+  const availableSlots = availableAppointmentSlots(appts, blocks, f.date, dayHours, Number(f.duration_min), settings?.buffer_min ?? 0, duplicate ? undefined : appointment?.id);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,6 +150,31 @@ export function AppointmentDialog({
             <div className="space-y-1.5"><Label htmlFor="ap-time">Horário</Label><Input id="ap-time" type="time" step={300} value={f.start_time} onChange={(e) => set("start_time", e.target.value)} required /></div>
             <div className="space-y-1.5"><Label htmlFor="ap-dur">Duração (min)</Label><Input id="ap-dur" type="number" min={5} step={5} value={f.duration_min} onChange={(e) => set("duration_min", e.target.value)} /></div>
             <div className="space-y-1.5"><Label htmlFor="ap-price">Valor (R$)</Label><Input id="ap-price" inputMode="decimal" placeholder="Opcional" value={f.price} onChange={(e) => set("price", e.target.value)} /></div>
+          </div>
+          <div>
+            <Button type="button" variant="soft" size="sm" aria-expanded={showAvailableSlots} aria-controls="available-appointment-slots" onClick={() => setShowAvailableSlots((visible) => !visible)}>
+              <Clock /> {showAvailableSlots ? "Ocultar horários livres" : "Sugerir horários livres"}
+            </Button>
+            {showAvailableSlots && (
+              <div id="available-appointment-slots" className="mt-2 space-y-2" aria-live="polite">
+                {!dayHours?.open ? (
+                  <p className="text-sm text-muted-foreground">O studio está fechado neste dia.</p>
+                ) : availableSlots.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Não há horários livres para esta duração.</p>
+                ) : (
+                  <>
+                    <p className="text-sm text-muted-foreground">Toque em um horário disponível:</p>
+                    <div className="flex max-h-36 flex-wrap gap-2 overflow-y-auto">
+                      {availableSlots.map((slot) => (
+                        <Button key={slot} type="button" variant={slot === f.start_time ? "hero" : "outline"} size="sm" onClick={() => set("start_time", slot)}>
+                          {slot}
+                        </Button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
           </div>
           {warning && <div role="alert" className="flex gap-2 rounded-md border border-status-pending/40 bg-status-pending/10 p-3 text-sm"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-status-pending" /><p><strong>Horário ocupado</strong> por {warning.client_name}, às {hhmm(warning.start_time)} (inclui o intervalo entre atendimentos). Você pode salvar mesmo assim.</p></div>}
           <div className="space-y-1.5">

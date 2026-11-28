@@ -10,6 +10,8 @@ Os dados permanecem no mesmo navegador e perfil entre visitas, inclusive depois 
 
 O adaptador em `src/integrations/supabase/client.ts` mantém a API de consultas que as telas usam, mas atualmente implementa essa API com armazenamento local. Os tipos das tabelas estão em `src/integrations/supabase/types.ts`. Isso permite validar a interface agora sem configurar uma conta ou serviço de banco.
 
+O formulário de agendamento também sugere horários livres em intervalos de 15 minutos, considerando expediente, duração, compromissos, bloqueios e intervalo configurado. Ao migrar o projeto, preserve essa sugestão e mantenha as verificações de disponibilidade no servidor/banco, além das validações da interface.
+
 Quando importar o projeto no Lovable, solicite que ele:
 
 > Preserve o layout e as funcionalidades atuais. Substitua o armazenamento local implementado em `src/integrations/supabase/client.ts` por Supabase, crie as tabelas `appointments`, `clients`, `services`, `blocks` e `settings` conforme os tipos em `src/integrations/supabase/types.ts`, e configure autenticação e políticas RLS para que somente usuários autorizados acessem os dados. Não exponha chaves secretas no frontend. Migre os dados locais exportados por **Configurações → Exportação e backup** e valide leitura, criação, edição, exclusão e restauração de backup antes de remover o armazenamento local.

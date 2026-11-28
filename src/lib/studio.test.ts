@@ -1,8 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { cleanPhone, findConflict, bookingCheck, parseAppointmentBackup, toICS, toCSV, fullBackup, sortAppointments, appointmentStats, monthlyStats, type Appointment } from "./studio";
+import { cleanPhone, findConflict, bookingCheck, availableAppointmentSlots, parseAppointmentBackup, toICS, toCSV, fullBackup, sortAppointments, appointmentStats, monthlyStats, type Appointment, type Block } from "./studio";
 
 const a = (p: Partial<Appointment>): Appointment =>
   ({ id: "x", date: "2026-11-24", start_time: "10:00:00", duration_min: 60, status: "confirmado", ...p }) as Appointment;
+const block = (p: Partial<Block>): Block =>
+  ({ id: "b", created_at: "2026-11-01T00:00:00.000Z", date: "2026-11-24", start_time: null, end_time: null, reason: null, ...p }) as Block;
 
 describe("cleanPhone", () => {
   it("removes mask and prefixes 55", () => expect(cleanPhone("(11) 98765-4321")).toBe("5511987654321"));
@@ -30,6 +32,43 @@ describe("overlapping appointments are advisory", () => {
   });
   it("does not warn for a cancelled candidate", () => {
     expect(bookingCheck([a({})], [], { date: "2026-11-24", start_time: "10:00", duration_min: 30 }, "cancelado").warning).toBeUndefined();
+  });
+});
+
+describe("available appointment slots", () => {
+  const hours = { open: true, start: "09:00", end: "12:00" };
+  it("suggests slots within business hours at 15-minute intervals", () => {
+    expect(availableAppointmentSlots([], [], "2026-11-24", hours, 60)).toEqual([
+      "09:00", "09:15", "09:30", "09:45", "10:00", "10:15", "10:30", "10:45", "11:00",
+    ]);
+  });
+  it("removes appointments, configured buffers, and blocked times", () => {
+    const result = availableAppointmentSlots(
+      [a({ id: "busy", start_time: "10:00:00" }), a({ id: "cancelled", start_time: "09:00:00", status: "cancelado" })],
+      [block({ start_time: "11:00", end_time: "11:30" })],
+      "2026-11-24",
+      hours,
+      30,
+      15,
+    );
+    expect(result).not.toContain("09:45");
+    expect(result).not.toContain("10:00");
+    expect(result).not.toContain("10:45");
+    expect(result).not.toContain("11:00");
+    expect(result).toContain("09:00");
+  });
+  it("excludes the appointment being edited but not when duplicating it", () => {
+    const current = a({ id: "current", start_time: "09:00:00" });
+    expect(availableAppointmentSlots([current], [], "2026-11-24", hours, 60, 0, "current")[0]).toBe("09:00");
+    expect(availableAppointmentSlots([current], [], "2026-11-24", hours, 60, 0).slice(0, 4)).toEqual([
+      "10:00", "10:15", "10:30", "10:45",
+    ]);
+  });
+  it("returns no suggestions for closed days, all-day blocks, or invalid durations", () => {
+    expect(availableAppointmentSlots([], [], "2026-11-24", { ...hours, open: false }, 60)).toEqual([]);
+    expect(availableAppointmentSlots([], [block({})], "2026-11-24", hours, 60)).toEqual([]);
+    expect(availableAppointmentSlots([], [], "2026-11-24", hours, 0)).toEqual([]);
+    expect(availableAppointmentSlots([], [], "2026-11-24", hours, Number.NaN)).toEqual([]);
   });
 });
 

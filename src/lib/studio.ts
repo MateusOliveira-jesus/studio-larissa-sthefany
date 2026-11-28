@@ -142,6 +142,44 @@ export function bookingCheck(list: Appointment[], blocks: Block[], cand: { id?: 
   return { warning: findConflict(list, cand, buffer), blocked: findBlock(blocks, cand) };
 }
 
+export function availableAppointmentSlots(
+  appointments: Appointment[],
+  blocks: Block[],
+  date: string,
+  hours: DayHours | undefined,
+  durationMin: number,
+  bufferMin = 0,
+  excludeId?: string,
+  stepMin = 15,
+): string[] {
+  if (
+    !hours?.open ||
+    !Number.isFinite(durationMin) ||
+    durationMin <= 0 ||
+    !Number.isFinite(stepMin) ||
+    stepMin <= 0
+  ) {
+    return [];
+  }
+
+  const start = toMin(hours.start);
+  const end = toMin(hours.end);
+  const dayIsBlocked = blocks.some(
+    (block) => block.date === date && (!block.start_time || !block.end_time),
+  );
+  if (end <= start || dayIsBlocked) return [];
+
+  const candidates: string[] = [];
+  for (let minute = start; minute + durationMin <= end; minute += stepMin) {
+    const startTime = fromMin(minute);
+    const candidate = { id: excludeId, date, start_time: startTime, duration_min: durationMin };
+    if (!findConflict(appointments, candidate, bufferMin) && !findBlock(blocks, candidate)) {
+      candidates.push(startTime);
+    }
+  }
+  return candidates;
+}
+
 /** Floating local times: calendar applications preserve the studio's wall-clock time. */
 export function toICS(rows: Appointment[]) {
   const escape = (v: string) => v.replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
