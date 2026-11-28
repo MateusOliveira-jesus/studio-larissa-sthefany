@@ -72,6 +72,22 @@ export function AppointmentDialog({
   const warning = bookingCheck(appts, blocks, candidate, f.status, settings?.buffer_min ?? 0).warning;
   const dayHours = (settings?.hours as Record<string, DayHours> | undefined)?.[String(new Date(f.date + "T12:00").getDay())];
   const availableSlots = availableAppointmentSlots(appts, blocks, f.date, dayHours, Number(f.duration_min), settings?.buffer_min ?? 0, duplicate ? undefined : appointment?.id);
+  const blocked = bookingCheck(appts, blocks, candidate, f.status, settings?.buffer_min ?? 0).blocked;
+  const outsideHours = dayHours?.open && (toMin(f.start_time) < toMin(dayHours.start) || toMin(f.start_time) + Number(f.duration_min) > toMin(dayHours.end));
+  const availabilityWarning =
+    f.status === "cancelado"
+      ? null
+      : settings && !dayHours?.open
+        ? "O studio está fechado neste dia. Você pode salvar mesmo assim."
+        : blocked
+          ? `Este horário está bloqueado${blocked.reason ? `: ${blocked.reason}` : ""}. Você pode salvar mesmo assim.`
+          : outsideHours
+            ? `Este horário fica fora do expediente (${dayHours.start}–${dayHours.end}). Você pode salvar mesmo assim.`
+            : warning
+              ? `Horário ocupado por ${warning.client_name}, às ${hhmm(warning.start_time)} (inclui o intervalo entre atendimentos). Você pode salvar mesmo assim.`
+              : settings && availableSlots.length === 0
+                ? "Não há horários livres para esta duração. Você pode salvar mesmo assim."
+                : null;
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,16 +96,6 @@ export function AppointmentDialog({
     if (!service && !appointment) return void toast.error("Escolha um serviço.");
     const duration = Number(f.duration_min);
     if (!duration || duration <= 0) return void toast.error("Informe a duração.");
-    const cand = { ...candidate, duration_min: duration };
-
-    if (f.status !== "cancelado") {
-      const b = bookingCheck(appts, blocks, cand, f.status, settings?.buffer_min ?? 0).blocked;
-      if (b) return void toast.error(`Horário bloqueado${b.reason ? `: ${b.reason}` : ""}.`);
-      const hours = (settings?.hours as Record<string, DayHours> | undefined)?.[String(new Date(f.date + "T12:00").getDay())];
-      if (hours && !hours.open) return void toast.error("O studio não abre nesse dia.");
-      if (hours && (toMin(f.start_time) < toMin(hours.start) || toMin(f.start_time) + duration > toMin(hours.end)))
-        return void toast.error(`Fora do horário de funcionamento (${hours.start}–${hours.end}).`);
-    }
 
     setSaving(true);
     try {
@@ -176,7 +182,7 @@ export function AppointmentDialog({
               </div>
             )}
           </div>
-          {warning && <div role="alert" className="flex gap-2 rounded-md border border-status-pending/40 bg-status-pending/10 p-3 text-sm"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-status-pending" /><p><strong>Horário ocupado</strong> por {warning.client_name}, às {hhmm(warning.start_time)} (inclui o intervalo entre atendimentos). Você pode salvar mesmo assim.</p></div>}
+          {availabilityWarning && <div role="alert" className="flex gap-2 rounded-md border border-status-pending/40 bg-status-pending/10 p-3 text-sm"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-status-pending" /><p>{availabilityWarning}</p></div>}
           <div className="space-y-1.5">
             <Label>Status</Label>
             <Select value={f.status} onValueChange={(v) => set("status", v as Status)}>

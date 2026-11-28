@@ -10,7 +10,7 @@ Os dados permanecem no mesmo navegador e perfil entre visitas, inclusive depois 
 
 O adaptador em `src/integrations/supabase/client.ts` mantém a API de consultas que as telas usam, mas atualmente implementa essa API com armazenamento local. Os tipos das tabelas estão em `src/integrations/supabase/types.ts`. Isso permite validar a interface agora sem configurar uma conta ou serviço de banco.
 
-O formulário de agendamento também sugere horários livres em intervalos de 15 minutos, considerando expediente, duração, compromissos, bloqueios e intervalo configurado. Ao migrar o projeto, preserve essa sugestão e mantenha as verificações de disponibilidade no servidor/banco, além das validações da interface.
+O formulário de agendamento também sugere horários livres em intervalos de 15 minutos, considerando expediente, duração, compromissos, bloqueios e intervalo configurado. Se não houver horário livre, ou se a escolha coincidir com um bloqueio, compromisso ou período fora do expediente, o formulário mostra um alerta, mas permite salvar. Ao migrar o projeto, preserve esse comportamento.
 
 Quando importar o projeto no Lovable, solicite que ele:
 
